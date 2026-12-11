@@ -42,8 +42,10 @@ personio ; boards.greenhouse.io -> greenhouse ; jobs.lever.co -> lever ;
 welcomekit -> welcomekit.  Sinon : F12, onglet Réseau, rechargez la page des
 offres et observez l'appel JSON/XHR qui ramène les annonces.
 
-France Travail (API officielle, en PLUS du flux RSS, si vous avez un compte
-partenaire) : export FT_CLIENT_ID="..." FT_CLIENT_SECRET="..."
+France Travail (API officielle) : créer un compte sur francetravail.io,
+y déclarer une application et souscrire à l'API "Offres d'emploi v2", puis :
+  export FT_CLIENT_ID="..." FT_CLIENT_SECRET="..."
+La source s'active seule ; --departement 13 (défaut) règle la zone.
 
 Fonctionnalités :
   --contrat CDI         filtre les offres par type de contrat (regex)
@@ -483,7 +485,8 @@ CONNECTEURS = {
 
 FT_TOKEN_URL = ("https://entreprise.francetravail.fr/connexion/oauth2/access_token"
                 "?realm=%2Fpartenaire")
-FT_SEARCH_URL = "https://api.francetravail.fr/v2/offres/search"
+FT_SEARCH_URL = ("https://api.francetravail.io/partenaire/offresdemploi"
+                 "/v2/offres/search")
 
 def http_post_form(url, data, headers=None):
     body = urllib.parse.urlencode(data).encode("utf-8")
@@ -502,13 +505,13 @@ def ft_token(client_id, client_secret):
                                      headers={"Authorization": f"Basic {creds}"})
                       )["access_token"]
 
-def ft_recherche(token, rayon):
+def ft_recherche(token, departement):
     offres = []
     taille = 100
     for p in range(NB_PAGES_FT):
         debut = p * taille
-        params = {"range": f"{debut}-{debut + taille - 1}", "codePostal": "13006",
-                  "rayon": str(rayon), "sortBy": "DATE"}
+        params = {"range": f"{debut}-{debut + taille - 1}",
+                  "departement": departement}
         url = f"{FT_SEARCH_URL}?{urllib.parse.urlencode(params)}"
         lot = json.loads(http_get(url, headers={"Authorization": f"Bearer {token}"})).get("offres", [])
         for o in lot:
@@ -586,8 +589,8 @@ def envoyer_email(fichier_csv, offres):
 
 def main():
     parseur = argparse.ArgumentParser(description="Veille d'offres d'emploi Marseille")
-    parseur.add_argument("--rayon", type=int, default=20,
-                         help="rayon km France Travail (API partenaire)")
+    parseur.add_argument("--departement", default="13",
+                         help="département pour l'API France Travail")
     parseur.add_argument("--only", help="nom d'une source à interroger seule")
     parseur.add_argument("--contrat", help="filtre type de contrat (regex, ex: CDI)")
     parseur.add_argument("--jours", type=int, help="offres datées de moins de N jours")
@@ -604,7 +607,7 @@ def main():
         cid, csec = os.environ.get("FT_CLIENT_ID"), os.environ.get("FT_CLIENT_SECRET")
         if cid and csec:
             try:
-                offres += ft_recherche(ft_token(cid, csec), args.rayon)
+                offres += ft_recherche(ft_token(cid, csec), args.departement)
                 print("[France Travail] ok", file=sys.stderr)
             except Exception as e:
                 print(f"[France Travail] erreur : {e}", file=sys.stderr)
