@@ -144,11 +144,10 @@ EXCLUSIONS = [
 # ============================================================================
 
 SOURCES = [
-    # --- Fonction publique territoriale (métropoles, communes, EPL...)
-    # Flux national (100 dernières offres, filtre région non géré côté
-    # serveur) : les offres PACA passent au fil de l'eau.
-    {"nom": "Emploi-territorial", "type": "rss",
-     "url": "https://www.emploi-territorial.fr/rss"},
+    # --- Fonction publique territoriale : DÉSACTIVÉE à votre demande.
+    # Pour la réactiver, décommentez ces 2 lignes :
+    # {"nom": "Emploi-territorial", "type": "rss",
+    #  "url": "https://www.emploi-territorial.fr/rss"},
 
     # --- Veolia (jobs.veolia.com, plateforme Radancy) : recherche par ville
     # Chaque offre pré-filtrée est ouverte pour scorer la description.
