@@ -83,6 +83,7 @@ import smtplib
 import ssl
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -106,7 +107,8 @@ PAUSE = 1.0            # politesse entre deux appels réseau
 HTTP_TIMEOUT = 40
 FICHIER_VUS = "offres_vues.json"
 DUREE_VUS_JOURS = 90
-MAX_PAGES_OFFRE = 80   # nb max de pages d'offre ouvertes par source (politesse)
+MAX_PAGES_OFFRE = 50   # nb max de pages d'offre ouvertes par source (politesse)
+REESSAIS_HTTP = 3      # tentatives par requête réseau (coupures, proxy, antivirus)
 
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
@@ -179,10 +181,18 @@ def http_get(url, headers=None, timeout=HTTP_TIMEOUT, raw=False):
     h = {"User-Agent": UA, "Accept": "application/json, text/xml, text/html, */*"}
     if headers:
         h.update(headers)
-    req = urllib.request.Request(url, headers=h)
-    with urllib.request.urlopen(req, timeout=timeout) as rep:
-        data = rep.read()
-    return data if raw else data.decode("utf-8", errors="replace")
+    derniere = None
+    for tentative in range(REESSAIS_HTTP):
+        try:
+            req = urllib.request.Request(url, headers=h)
+            with urllib.request.urlopen(req, timeout=timeout) as rep:
+                data = rep.read()
+            return data if raw else data.decode("utf-8", errors="replace")
+        except (urllib.error.URLError, ConnectionResetError, TimeoutError,
+                OSError) as e:
+            derniere = e
+            time.sleep(2 * (tentative + 1))
+    raise derniere
 
 def http_post_json(url, payload, headers=None, timeout=HTTP_TIMEOUT):
     body = json.dumps(payload).encode("utf-8")
@@ -441,6 +451,10 @@ def src_radancy(cfg):
                 date_offre, contrat, texte_desc = "", "", ""
                 if nb_ouvertes < MAX_PAGES_OFFRE:
                     nb_ouvertes += 1
+                    if nb_ouvertes % 10 == 0 or nb_ouvertes == 1:
+                        print(f"[{cfg.get('nom', 'Radancy')}] consultation des offres "
+                              f"({nb_ouvertes}/{MAX_PAGES_OFFRE})...",
+                              file=sys.stderr)
                     try:
                         page_offre = http_get(
                             urllib.parse.urljoin(f"https://{host}/", u), timeout=25)
